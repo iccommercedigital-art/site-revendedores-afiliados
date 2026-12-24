@@ -29,6 +29,31 @@ final class Session
         session_start();
     }
 
+    public static function loginMasterAdmin(int $adminId, string $name, string $email): void
+    {
+        session_regenerate_id(true);
+        $_SESSION['auth']['master_admin'] = [
+            'id'    => $adminId,
+            'name'  => $name,
+            'email' => $email,
+            'role'  => 'master_admin',
+        ];
+    }
+
+    public static function logoutMasterAdmin(): void
+    {
+        unset($_SESSION['auth']['master_admin']);
+    }
+
+    public static function masterAdmin(): ?array
+    {
+        $auth = $_SESSION['auth']['master_admin'] ?? null;
+        if (!is_array($auth) || ($auth['role'] ?? '') !== 'master_admin') {
+            return null;
+        }
+        return $auth;
+    }
+
     public static function loginTenantAdmin(int $tenantId, array $data): void
     {
         session_regenerate_id(true);

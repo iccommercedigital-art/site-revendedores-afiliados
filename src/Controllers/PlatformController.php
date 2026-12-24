@@ -3,23 +3,27 @@
 declare(strict_types=1);
 
 /**
- * Controller da Plataforma Raiz: Landing Page, Onboarding (/register), Login do Dono e APIs auxiliares.
+ * Controller da Plataforma Raiz: Landing Page dinâmica, Onboarding completo (/register), Login do Dono e APIs.
  */
 final class PlatformController
 {
-    public function landing(): void
+    public function landing(PDO $pdo): void
     {
+        $settings = PlatformSettings::all($pdo);
         View::render('platform/landing', [
-            'title' => Env::get('APP_NAME', 'KeyPanel SaaS') . ' — Plataforma White-Label de Revenda de Keys',
+            'title'    => ($settings['platform_name'] ?? 'KeyPanel SaaS') . ' — Plataforma White-Label de Revenda de Keys',
+            'settings' => $settings,
         ], 'platform');
     }
 
-    public function showRegister(): void
+    public function showRegister(PDO $pdo): void
     {
+        $settings = PlatformSettings::all($pdo);
         View::render('platform/register', [
-            'title' => 'Criar Minha Loja — ' . Env::get('APP_NAME', 'KeyPanel SaaS'),
-            'error' => Session::flash('error'),
-            'old'   => $_SESSION['_old_register'] ?? [],
+            'title'    => 'Criar Minha Loja — ' . ($settings['platform_name'] ?? 'KeyPanel SaaS'),
+            'settings' => $settings,
+            'error'    => Session::flash('error'),
+            'old'      => $_SESSION['_old_register'] ?? [],
         ], 'platform');
         unset($_SESSION['_old_register']);
     }
@@ -27,27 +31,55 @@ final class PlatformController
     public function register(PDO $pdo): void
     {
         Csrf::verifyRequest();
+        $settings = PlatformSettings::all($pdo);
 
-        $ownerName  = trim((string) ($_POST['owner_name'] ?? ''));
-        $ownerEmail = strtolower(trim((string) ($_POST['owner_email'] ?? '')));
-        $password   = (string) ($_POST['password'] ?? '');
-        $storeName  = trim((string) ($_POST['store_name'] ?? ''));
-        $slug       = strtolower(trim((string) ($_POST['slug'] ?? '')));
-        $color      = trim((string) ($_POST['primary_color'] ?? '#f0283c'));
-        $apiToken   = trim((string) ($_POST['api_token'] ?? ''));
+        if (($settings['allow_public_store_register'] ?? '1') !== '1') {
+            Session::flash('error', 'O cadastro público de novas lojas está fechado no momento. Entre em contato com o administrador.');
+            View::redirect('/register');
+        }
+
+        $ownerName      = trim((string) ($_POST['owner_name'] ?? ''));
+        $ownerEmail     = strtolower(trim((string) ($_POST['owner_email'] ?? '')));
+        $password       = (string) ($_POST['password'] ?? '');
+        $storeName      = trim((string) ($_POST['store_name'] ?? ''));
+        $storeSlogan    = trim((string) ($_POST['store_slogan'] ?? ''));
+        $slug           = strtolower(trim((string) ($_POST['slug'] ?? '')));
+        $color          = trim((string) ($_POST['primary_color'] ?? '#f0283c'));
+        $secondaryColor = trim((string) ($_POST['secondary_color'] ?? '#ff6b4a'));
+        $bgTheme        = trim((string) ($_POST['bg_theme'] ?? 'midnight'));
+        $cardStyle      = trim((string) ($_POST['card_style'] ?? 'glass'));
+        $fontFamily     = trim((string) ($_POST['font_family'] ?? 'Inter'));
+        $navLayout      = trim((string) ($_POST['nav_layout'] ?? 'sidebar'));
+        $loginLayout    = trim((string) ($_POST['login_layout'] ?? 'centered'));
+        $apiToken       = trim((string) ($_POST['api_token'] ?? ''));
+        $inviteCode     = trim((string) ($_POST['invite_code'] ?? ''));
 
         $_SESSION['_old_register'] = [
-            'owner_name'    => $ownerName,
-            'owner_email'   => $ownerEmail,
-            'store_name'    => $storeName,
-            'slug'          => $slug,
-            'primary_color' => $color,
+            'owner_name'      => $ownerName,
+            'owner_email'     => $ownerEmail,
+            'store_name'      => $storeName,
+            'store_slogan'    => $storeSlogan,
+            'slug'            => $slug,
+            'primary_color'   => $color,
+            'secondary_color' => $secondaryColor,
+            'bg_theme'        => $bgTheme,
+            'card_style'      => $cardStyle,
+            'font_family'     => $fontFamily,
+            'nav_layout'      => $navLayout,
+            'login_layout'    => $loginLayout,
         ];
 
         $fail = function (string $msg): void {
             Session::flash('error', $msg);
             View::redirect('/register');
         };
+
+        if (($settings['require_invite_code'] ?? '0') === '1') {
+            $expectedInvite = trim((string) ($settings['invite_code'] ?? ''));
+            if ($expectedInvite !== '' && !hash_equals($expectedInvite, $inviteCode)) {
+                $fail('Código de convite inválido. Solicite o código ao administrador do gerador.');
+            }
+        }
 
         if ($ownerName === '' || !filter_var($ownerEmail, FILTER_VALIDATE_EMAIL)) {
             $fail('Informe seu nome completo e um e-mail válido.');
@@ -64,15 +96,31 @@ final class PlatformController
         if (!preg_match('/^#[0-9a-fA-F]{6}$/', $color)) {
             $color = '#f0283c';
         }
+        if (!preg_match('/^#[0-9a-fA-F]{6}$/', $secondaryColor)) {
+            $secondaryColor = $color;
+        }
+        if (!isset(ThemeStudio::bgThemes()[$bgTheme])) {
+            $bgTheme = 'midnight';
+        }
+        if (!isset(ThemeStudio::cardStyles()[$cardStyle])) {
+            $cardStyle = 'glass';
+        }
+        if (!isset(ThemeStudio::fonts()[$fontFamily])) {
+            $fontFamily = 'Inter';
+        }
+        if (!isset(ThemeStudio::navLayouts()[$navLayout])) {
+            $navLayout = 'sidebar';
+        }
+        if (!isset(ThemeStudio::loginLayouts()[$loginLayout])) {
+            $loginLayout = 'centered';
+        }
 
-        // Verifica unicidade de e-mail e slug
         $check = $pdo->prepare('SELECT id FROM tenants WHERE owner_email = :email OR slug = :slug LIMIT 1');
         $check->execute([':email' => $ownerEmail, ':slug' => $slug]);
         if ($check->fetch()) {
             $fail('Este e-mail ou slug já está em uso. Escolha outro.');
         }
 
-        // Uploads opcionais de ícone (máx 2MB) e banner (máx 4MB)
         $iconPath = null;
         $bannerPath = null;
         try {
@@ -86,7 +134,6 @@ final class PlatformController
             $fail($e->getMessage());
         }
 
-        // Criptografa API Token se fornecido
         $apiTokenEnc = null;
         $apiLast4 = null;
         $apiStatus = 'unconfigured';
@@ -102,11 +149,13 @@ final class PlatformController
         try {
             $stmt = $pdo->prepare(
                 'INSERT INTO tenants (
-                    owner_name, owner_email, owner_password_hash, store_name, slug,
-                    primary_color, icon_path, banner_path, api_token_enc, api_token_last4, api_status
+                    owner_name, owner_email, owner_password_hash, store_name, store_slogan, slug,
+                    primary_color, secondary_color, bg_theme, card_style, font_family, nav_layout, login_layout,
+                    icon_path, banner_path, api_token_enc, api_token_last4, api_status
                  ) VALUES (
-                    :owner_name, :owner_email, :password_hash, :store_name, :slug,
-                    :primary_color, :icon_path, :banner_path, :api_token_enc, :api_token_last4, :api_status
+                    :owner_name, :owner_email, :password_hash, :store_name, :store_slogan, :slug,
+                    :primary_color, :secondary_color, :bg_theme, :card_style, :font_family, :nav_layout, :login_layout,
+                    :icon_path, :banner_path, :api_token_enc, :api_token_last4, :api_status
                  ) RETURNING id'
             );
 
@@ -115,8 +164,15 @@ final class PlatformController
                 ':owner_email'     => $ownerEmail,
                 ':password_hash'   => password_hash($password, PASSWORD_DEFAULT),
                 ':store_name'      => $storeName,
+                ':store_slogan'    => $storeSlogan !== '' ? mb_substr($storeSlogan, 0, 160) : null,
                 ':slug'            => $slug,
                 ':primary_color'   => $color,
+                ':secondary_color' => $secondaryColor,
+                ':bg_theme'        => $bgTheme,
+                ':card_style'      => $cardStyle,
+                ':font_family'     => $fontFamily,
+                ':nav_layout'      => $navLayout,
+                ':login_layout'    => $loginLayout,
                 ':icon_path'       => $iconPath,
                 ':banner_path'     => $bannerPath,
                 ':api_token_enc'   => $apiTokenEnc,
@@ -141,15 +197,17 @@ final class PlatformController
             'owner_name'  => $ownerName,
         ]);
 
-        Session::flash('success', 'Sua loja foi criada! Bem-vindo ao painel administrativo.');
+        Session::flash('success', 'Sua loja foi criada! Você pode refinar todo o design no Estúdio White-Label.');
         View::redirect('/p/' . $slug . '/admin');
     }
 
-    public function showOwnerLogin(): void
+    public function showOwnerLogin(PDO $pdo): void
     {
+        $settings = PlatformSettings::all($pdo);
         View::render('platform/owner_login', [
-            'title' => 'Entrar como Dono de Loja — ' . Env::get('APP_NAME', 'KeyPanel SaaS'),
-            'error' => Session::flash('error'),
+            'title'    => 'Entrar como Dono de Loja — ' . ($settings['platform_name'] ?? 'KeyPanel SaaS'),
+            'settings' => $settings,
+            'error'    => Session::flash('error'),
         ], 'platform');
     }
 
@@ -160,12 +218,17 @@ final class PlatformController
         $email = strtolower(trim((string) ($_POST['email'] ?? '')));
         $password = (string) ($_POST['password'] ?? '');
 
-        $stmt = $pdo->prepare('SELECT * FROM tenants WHERE owner_email = :email AND is_active = TRUE LIMIT 1');
+        $stmt = $pdo->prepare('SELECT * FROM tenants WHERE owner_email = :email LIMIT 1');
         $stmt->execute([':email' => $email]);
         $tenant = $stmt->fetch();
 
         if (!$tenant || !password_verify($password, (string) $tenant['owner_password_hash'])) {
             Session::flash('error', 'E-mail ou senha inválidos.');
+            View::redirect('/owner-login');
+        }
+
+        if (!(bool) $tenant['is_active']) {
+            Session::flash('error', 'Sua loja está temporariamente suspensa: ' . ($tenant['suspended_reason'] ?? 'Contate o suporte.'));
             View::redirect('/owner-login');
         }
 

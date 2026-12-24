@@ -1,5 +1,19 @@
 -- KeyPanel SaaS Multi-Tenant (PostgreSQL)
--- Schema completo com isolamento estrito por tenant_id
+-- Schema completo v2 com Super Admin Global, Customização White-Label Avançada, Sessões e Mídia no Banco
+
+CREATE TABLE IF NOT EXISTS platform_admins (
+    id BIGSERIAL PRIMARY KEY,
+    name VARCHAR(120) NOT NULL,
+    email VARCHAR(190) NOT NULL UNIQUE,
+    password_hash VARCHAR(255) NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS platform_settings (
+    setting_key VARCHAR(80) PRIMARY KEY,
+    setting_value TEXT NULL,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
 
 CREATE TABLE IF NOT EXISTS tenants (
     id BIGSERIAL PRIMARY KEY,
@@ -10,8 +24,28 @@ CREATE TABLE IF NOT EXISTS tenants (
     slug VARCHAR(30) NOT NULL UNIQUE,
     custom_domain VARCHAR(255) UNIQUE NULL,
     primary_color VARCHAR(7) NOT NULL DEFAULT '#f0283c',
+    secondary_color VARCHAR(7) NOT NULL DEFAULT '#ff6b4a',
+    bg_theme VARCHAR(30) NOT NULL DEFAULT 'midnight',
+    card_style VARCHAR(30) NOT NULL DEFAULT 'glass',
+    font_family VARCHAR(40) NOT NULL DEFAULT 'Inter',
+    border_radius VARCHAR(20) NOT NULL DEFAULT 'rounded',
+    nav_layout VARCHAR(20) NOT NULL DEFAULT 'sidebar',
+    login_layout VARCHAR(20) NOT NULL DEFAULT 'centered',
     icon_path VARCHAR(255) NULL,
     banner_path VARCHAR(255) NULL,
+    login_bg_path VARCHAR(255) NULL,
+    store_slogan VARCHAR(160) NULL,
+    welcome_message TEXT NULL,
+    footer_text VARCHAR(180) NULL,
+    announcement_text TEXT NULL,
+    announcement_type VARCHAR(20) NOT NULL DEFAULT 'info',
+    support_whatsapp VARCHAR(255) NULL,
+    support_telegram VARCHAR(255) NULL,
+    support_discord VARCHAR(255) NULL,
+    pix_key VARCHAR(180) NULL,
+    pix_holder_name VARCHAR(120) NULL,
+    recharge_instructions TEXT NULL,
+    suspended_reason VARCHAR(255) NULL,
     api_token_enc TEXT NULL,
     api_token_last4 VARCHAR(8) NULL,
     api_status VARCHAR(20) NOT NULL DEFAULT 'unconfigured',
@@ -22,6 +56,42 @@ CREATE TABLE IF NOT EXISTS tenants (
     is_active BOOLEAN NOT NULL DEFAULT TRUE,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+-- Migração incremental segura para bancos já existentes (v1 -> v2)
+ALTER TABLE tenants ADD COLUMN IF NOT EXISTS secondary_color VARCHAR(7) NOT NULL DEFAULT '#ff6b4a';
+ALTER TABLE tenants ADD COLUMN IF NOT EXISTS bg_theme VARCHAR(30) NOT NULL DEFAULT 'midnight';
+ALTER TABLE tenants ADD COLUMN IF NOT EXISTS card_style VARCHAR(30) NOT NULL DEFAULT 'glass';
+ALTER TABLE tenants ADD COLUMN IF NOT EXISTS font_family VARCHAR(40) NOT NULL DEFAULT 'Inter';
+ALTER TABLE tenants ADD COLUMN IF NOT EXISTS border_radius VARCHAR(20) NOT NULL DEFAULT 'rounded';
+ALTER TABLE tenants ADD COLUMN IF NOT EXISTS nav_layout VARCHAR(20) NOT NULL DEFAULT 'sidebar';
+ALTER TABLE tenants ADD COLUMN IF NOT EXISTS login_layout VARCHAR(20) NOT NULL DEFAULT 'centered';
+ALTER TABLE tenants ADD COLUMN IF NOT EXISTS login_bg_path VARCHAR(255) NULL;
+ALTER TABLE tenants ADD COLUMN IF NOT EXISTS store_slogan VARCHAR(160) NULL;
+ALTER TABLE tenants ADD COLUMN IF NOT EXISTS welcome_message TEXT NULL;
+ALTER TABLE tenants ADD COLUMN IF NOT EXISTS footer_text VARCHAR(180) NULL;
+ALTER TABLE tenants ADD COLUMN IF NOT EXISTS announcement_text TEXT NULL;
+ALTER TABLE tenants ADD COLUMN IF NOT EXISTS announcement_type VARCHAR(20) NOT NULL DEFAULT 'info';
+ALTER TABLE tenants ADD COLUMN IF NOT EXISTS support_whatsapp VARCHAR(255) NULL;
+ALTER TABLE tenants ADD COLUMN IF NOT EXISTS support_telegram VARCHAR(255) NULL;
+ALTER TABLE tenants ADD COLUMN IF NOT EXISTS support_discord VARCHAR(255) NULL;
+ALTER TABLE tenants ADD COLUMN IF NOT EXISTS pix_key VARCHAR(180) NULL;
+ALTER TABLE tenants ADD COLUMN IF NOT EXISTS pix_holder_name VARCHAR(120) NULL;
+ALTER TABLE tenants ADD COLUMN IF NOT EXISTS recharge_instructions TEXT NULL;
+ALTER TABLE tenants ADD COLUMN IF NOT EXISTS suspended_reason VARCHAR(255) NULL;
+
+CREATE TABLE IF NOT EXISTS store_links (
+    id BIGSERIAL PRIMARY KEY,
+    tenant_id BIGINT NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+    title VARCHAR(120) NOT NULL,
+    category VARCHAR(40) NOT NULL DEFAULT 'apk',
+    url TEXT NOT NULL,
+    description VARCHAR(255) NULL,
+    badge_text VARCHAR(40) NULL,
+    sort_order INTEGER NOT NULL DEFAULT 0,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_store_links_tenant ON store_links(tenant_id, sort_order ASC, id DESC);
 
 CREATE TABLE IF NOT EXISTS sub_resellers (
     id BIGSERIAL PRIMARY KEY,

@@ -383,13 +383,33 @@ final class ResellerController
         $stmt->execute([':t' => $tenantId, ':r' => $resellerId]);
 
         View::render('tenant/reseller/credits', [
-            'title'        => 'Extrato de Créditos — ' . $tenant['store_name'],
+            'title'        => 'Créditos & Recarga — ' . $tenant['store_name'],
             'tenant'       => $tenant,
             'base'         => $ctx['basePath'],
             'role'         => 'sub_reseller',
             'activeNav'    => 'credits',
             'reseller'     => $reseller,
             'transactions' => $stmt->fetchAll(),
+        ], 'tenant_panel');
+    }
+
+    public function downloads(PDO $pdo, array $ctx): void
+    {
+        $reseller = $this->requireReseller($pdo, $ctx);
+        $tenant = $ctx['tenant'];
+        $tenantId = (int) $tenant['id'];
+
+        $stmt = $pdo->prepare('SELECT * FROM store_links WHERE tenant_id = :t ORDER BY sort_order ASC, id DESC');
+        $stmt->execute([':t' => $tenantId]);
+
+        View::render('tenant/reseller/downloads', [
+            'title'     => 'Downloads & Tutoriais — ' . $tenant['store_name'],
+            'tenant'    => $tenant,
+            'base'      => $ctx['basePath'],
+            'role'      => 'sub_reseller',
+            'activeNav' => 'downloads',
+            'reseller'  => $reseller,
+            'links'     => $stmt->fetchAll(),
         ], 'tenant_panel');
     }
 }

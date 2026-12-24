@@ -1,4 +1,22 @@
-<h1 style="margin:0 0 18px;">Dashboard da Loja</h1>
+<?php if (!empty($globalBroadcast)): ?>
+  <div class="announcement-bar" style="border-color: rgba(139, 92, 246, 0.5); background: linear-gradient(90deg, rgba(139, 92, 246, 0.2), rgba(236, 72, 153, 0.08));">
+    <span class="badge badge-primary">Comunicado Oficial</span>
+    <div><?= nl2br(View::e($globalBroadcast)) ?></div>
+  </div>
+<?php endif; ?>
+
+<div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; margin-bottom:18px;">
+  <div>
+    <h1 style="margin:0;">Dashboard da Loja</h1>
+    <div style="font-size:13.5px; color:var(--text-muted);">
+      Estilo ativo: <strong><?= View::e($tenant['card_style'] ?? 'glass') ?></strong> • Fundo: <strong><?= View::e($tenant['bg_theme'] ?? 'midnight') ?></strong> • Fonte: <strong><?= View::e($tenant['font_family'] ?? 'Inter') ?></strong>
+    </div>
+  </div>
+  <div style="display:flex; gap:8px; flex-wrap:wrap;">
+    <a href="<?= View::e($base) ?>/admin/settings" class="btn-primary btn-sm">🎨 Personalizar Design da Loja</a>
+    <a href="<?= View::e($base) ?>/admin/downloads" class="btn-secondary btn-sm">📥 Gerenciar Downloads</a>
+  </div>
+</div>
 
 <div class="grid-4" style="margin-bottom:22px;">
   <div class="glass-card">
@@ -19,7 +37,7 @@
       <?php if (($tenant['api_status'] ?? '') === 'connected'): ?>
         <span class="badge badge-success">Conectada</span>
       <?php else: ?>
-        <span class="badge badge-danger">Não configurada / Inválida</span>
+        <a href="<?= View::e($base) ?>/admin/api-settings" class="badge badge-danger">Configurar API →</a>
       <?php endif; ?>
     </div>
   </div>
@@ -28,12 +46,15 @@
 <div class="glass-card" style="margin-bottom:22px;">
   <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px;">
     <div>
-      <div style="font-weight:700;">Link do Painel para seus Sub-Revendedores</div>
+      <div style="font-weight:700;">Link Oficial de Acesso para seus Sub-Revendedores</div>
       <div class="mono" style="font-size:13px; color:var(--text-muted); margin-top:4px;">
-        <?= View::e(rtrim(Env::get('APP_URL', 'http://localhost:8000'), '/') . $base . '/login') ?>
+        <?= View::e(rtrim(Env::get('APP_URL', 'https://' . ($_SERVER['HTTP_HOST'] ?? 'localhost')), '/') . $base . '/login') ?>
       </div>
     </div>
-    <button type="button" class="btn-secondary btn-sm" data-copy="<?= View::e(rtrim(Env::get('APP_URL', 'http://localhost:8000'), '/') . $base . '/login') ?>">Copiar Link</button>
+    <div style="display:flex; gap:8px;">
+      <button type="button" class="btn-secondary btn-sm" data-copy="<?= View::e(rtrim(Env::get('APP_URL', 'https://' . ($_SERVER['HTTP_HOST'] ?? 'localhost')), '/') . $base . '/login') ?>">Copiar Link</button>
+      <a href="<?= View::e($base) ?>/login" target="_blank" class="btn-primary btn-sm">Visualizar Tela de Login ↗</a>
+    </div>
   </div>
 </div>
 

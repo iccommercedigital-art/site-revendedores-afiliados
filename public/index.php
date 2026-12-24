@@ -14,9 +14,12 @@ require_once __DIR__ . '/../src/Core/View.php';
 require_once __DIR__ . '/../src/Core/Upload.php';
 require_once __DIR__ . '/../src/Database/Migrator.php';
 require_once __DIR__ . '/../src/Middleware/TenantResolver.php';
+require_once __DIR__ . '/../src/Services/PlatformSettings.php';
+require_once __DIR__ . '/../src/Services/ThemeStudio.php';
 require_once __DIR__ . '/../src/Services/ProductCatalog.php';
 require_once __DIR__ . '/../src/Services/GeneratorApiClient.php';
 require_once __DIR__ . '/../src/Services/Logger.php';
+require_once __DIR__ . '/../src/Controllers/MasterController.php';
 require_once __DIR__ . '/../src/Controllers/PlatformController.php';
 require_once __DIR__ . '/../src/Controllers/SubResellerAuthController.php';
 require_once __DIR__ . '/../src/Controllers/AdminController.php';
@@ -24,12 +27,10 @@ require_once __DIR__ . '/../src/Controllers/ResellerController.php';
 
 try {
     $pdo = Database::connection();
-    if ($pdo->query("SELECT to_regclass('public.media_files')")->fetchColumn() === null) {
-        Migrator::migrate($pdo, __DIR__ . '/../database/schema.sql');
-    }
+    Migrator::ensureUpToDate($pdo, __DIR__ . '/../database/schema.sql');
 } catch (Throwable $e) {
     http_response_code(500);
-    echo 'Erro ao conectar no banco de dados PostgreSQL. Verifique seu arquivo .env.';
+    echo 'Erro ao conectar no banco de dados PostgreSQL. Verifique DATABASE_URL ou seu arquivo .env.';
     if (Env::bool('APP_DEBUG', false)) {
         echo '<pre>' . View::e($e->getMessage()) . '</pre>';
     }
@@ -69,22 +70,76 @@ $ctx = TenantResolver::resolve($pdo, $uriPath);
 
 if ($ctx['mode'] === 'not_found') {
     http_response_code(404);
-    View::render('errors/404', ['title' => 'Loja não encontrada'], 'platform');
+    View::render('errors/404', ['title' => 'Loja não encontrada', 'settings' => PlatformSettings::all($pdo)], 'platform');
     exit;
 }
 
+if ($ctx['mode'] === 'suspended') {
+    // Super Admin ainda pode inspecionar uma loja suspensa
+    if (Session::masterAdmin() === null) {
+        http_response_code(403);
+        View::render('errors/suspended', [
+            'title'    => 'Loja Suspensa',
+            'tenant'   => $ctx['tenant'],
+            'settings' => PlatformSettings::all($pdo),
+        ], 'platform');
+        exit;
+    }
+}
+
 if ($ctx['mode'] === 'platform') {
-    $platform = new PlatformController();
     $sub = $ctx['subPath'];
 
+    // Rotas Super Admin Global (/master)
+    if ($sub === '/master' || str_starts_with($sub, '/master/')) {
+        $masterCtrl = new MasterController();
+        if ($method === 'GET' && $sub === '/master/setup') {
+            $masterCtrl->showSetup($pdo);
+        } elseif ($method === 'POST' && $sub === '/master/setup') {
+            $masterCtrl->setup($pdo);
+        } elseif ($method === 'GET' && $sub === '/master/login') {
+            $masterCtrl->showLogin($pdo);
+        } elseif ($method === 'POST' && $sub === '/master/login') {
+            $masterCtrl->login($pdo);
+        } elseif ($method === 'GET' && $sub === '/master/logout') {
+            $masterCtrl->logout();
+        } elseif ($method === 'GET' && $sub === '/master') {
+            $masterCtrl->dashboard($pdo);
+        } elseif ($method === 'GET' && $sub === '/master/tenants') {
+            $masterCtrl->tenants($pdo);
+        } elseif ($method === 'POST' && $sub === '/master/tenants/create') {
+            $masterCtrl->createTenant($pdo);
+        } elseif ($method === 'POST' && $sub === '/master/tenants/toggle') {
+            $masterCtrl->toggleTenantStatus($pdo);
+        } elseif ($method === 'POST' && $sub === '/master/tenants/reset-password') {
+            $masterCtrl->resetTenantPassword($pdo);
+        } elseif ($method === 'POST' && $sub === '/master/tenants/impersonate') {
+            $masterCtrl->impersonateTenant($pdo);
+        } elseif ($method === 'POST' && $sub === '/master/tenants/delete') {
+            $masterCtrl->deleteTenant($pdo);
+        } elseif ($method === 'GET' && $sub === '/master/settings') {
+            $masterCtrl->settings($pdo);
+        } elseif ($method === 'POST' && $sub === '/master/settings') {
+            $masterCtrl->saveSettings($pdo);
+        } elseif ($method === 'POST' && $sub === '/master/settings/account') {
+            $masterCtrl->saveAdminAccount($pdo);
+        } else {
+            http_response_code(404);
+            View::render('errors/404', ['title' => 'Página não encontrada', 'settings' => PlatformSettings::all($pdo)], 'platform');
+        }
+        exit;
+    }
+
+    $platform = new PlatformController();
+
     if ($method === 'GET' && $sub === '/') {
-        $platform->landing();
+        $platform->landing($pdo);
     } elseif ($method === 'GET' && $sub === '/register') {
-        $platform->showRegister();
+        $platform->showRegister($pdo);
     } elseif ($method === 'POST' && $sub === '/register') {
         $platform->register($pdo);
     } elseif ($method === 'GET' && $sub === '/owner-login') {
-        $platform->showOwnerLogin();
+        $platform->showOwnerLogin($pdo);
     } elseif ($method === 'POST' && $sub === '/owner-login') {
         $platform->ownerLogin($pdo);
     } elseif ($method === 'GET' && $sub === '/api/check-slug') {
@@ -93,7 +148,7 @@ if ($ctx['mode'] === 'platform') {
         $platform->testToken();
     } else {
         http_response_code(404);
-        View::render('errors/404', ['title' => 'Página não encontrada'], 'platform');
+        View::render('errors/404', ['title' => 'Página não encontrada', 'settings' => PlatformSettings::all($pdo)], 'platform');
     }
     exit;
 }
@@ -132,6 +187,8 @@ if ($method === 'GET' && $sub === '/login') {
     $resellerCtrl->keyInfo($pdo, $ctx);
 } elseif ($method === 'POST' && $sub === '/keys/reset') {
     $resellerCtrl->resetKey($pdo, $ctx);
+} elseif ($method === 'GET' && $sub === '/downloads') {
+    $resellerCtrl->downloads($pdo, $ctx);
 } elseif ($method === 'GET' && $sub === '/credits') {
     $resellerCtrl->credits($pdo, $ctx);
 
@@ -150,6 +207,12 @@ if ($method === 'GET' && $sub === '/login') {
     $adminCtrl->products($pdo, $ctx);
 } elseif ($method === 'POST' && $sub === '/admin/products') {
     $adminCtrl->saveProducts($pdo, $ctx);
+} elseif ($method === 'GET' && $sub === '/admin/downloads') {
+    $adminCtrl->downloads($pdo, $ctx);
+} elseif ($method === 'POST' && $sub === '/admin/downloads/create') {
+    $adminCtrl->createDownload($pdo, $ctx);
+} elseif ($method === 'POST' && $sub === '/admin/downloads/delete') {
+    $adminCtrl->deleteDownload($pdo, $ctx);
 } elseif ($method === 'GET' && $sub === '/admin/keys') {
     $adminCtrl->keys($pdo, $ctx);
 } elseif ($method === 'GET' && $sub === '/admin/logs') {
@@ -168,5 +231,5 @@ if ($method === 'GET' && $sub === '/login') {
     $adminCtrl->logout($ctx);
 } else {
     http_response_code(404);
-    View::render('errors/404', ['title' => 'Página não encontrada'], 'platform');
+    View::render('errors/404', ['title' => 'Página não encontrada', 'settings' => PlatformSettings::all($pdo)], 'platform');
 }
