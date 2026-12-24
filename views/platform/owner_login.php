@@ -1,7 +1,7 @@
 <div style="max-width: 440px; margin: 24px auto;">
   <div class="glass-card">
-    <h2 style="margin-top:0;">Entrar como Dono de Loja</h2>
-    <p style="color:var(--text-muted); font-size:14px; margin-top:-6px;">Acesse o painel administrativo da sua loja.</p>
+    <h2 style="margin-top:0;">Entrar na Minha Loja</h2>
+    <p style="color:var(--text-muted); font-size:14px; margin-top:-6px;">Acesse o painel de gerenciamento da sua loja de revenda.</p>
 
     <?php if (!empty($error)): ?>
       <div class="alert alert-error"><?= View::e($error) ?></div>

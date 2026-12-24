@@ -1,8 +1,8 @@
 <div style="max-width: 440px; margin: 28px auto;">
   <div class="glass-card">
-    <span class="badge badge-primary" style="margin-bottom:10px;">Controle Global</span>
-    <h2 style="margin:0 0 6px;">Super Admin Master</h2>
-    <p style="color:var(--text-muted); font-size:13.5px; margin-top:0;">Acesso exclusivo do proprietário da plataforma SaaS.</p>
+    <span class="badge badge-primary" style="margin-bottom:10px;">Área Privada</span>
+    <h2 style="margin:0 0 6px;">Painel do Proprietário</h2>
+    <p style="color:var(--text-muted); font-size:13.5px; margin-top:0;">Acesso exclusivo do dono da plataforma para controle de vendas e lojas.</p>
 
     <?php if (!empty($error)): ?>
       <div class="alert alert-error"><?= View::e($error) ?></div>

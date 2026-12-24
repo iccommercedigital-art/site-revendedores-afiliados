@@ -6,6 +6,25 @@
   <a href="/master/tenants" class="btn-primary">Gerenciar Lojas</a>
 </div>
 
+<div class="grid-4" style="margin-bottom:22px;">
+  <div class="glass-card">
+    <div class="stat-label">Vendas / Keys Hoje</div>
+    <div class="stat-value"><?= (int) ($stats['keys_today'] ?? 0) ?></div>
+  </div>
+  <div class="glass-card">
+    <div class="stat-label">Vendas / Keys (7 dias)</div>
+    <div class="stat-value"><?= (int) ($stats['keys_7d'] ?? 0) ?></div>
+  </div>
+  <div class="glass-card">
+    <div class="stat-label">Vendas / Keys (30 dias)</div>
+    <div class="stat-value"><?= (int) ($stats['keys_30d'] ?? 0) ?></div>
+  </div>
+  <div class="glass-card">
+    <div class="stat-label">Volume Total de Keys</div>
+    <div class="stat-value"><?= (int) $stats['total_keys'] ?></div>
+  </div>
+</div>
+
 <div class="grid-3" style="margin-bottom:22px;">
   <div class="glass-card">
     <div class="stat-label">Lojas Criadas (Ativas)</div>
@@ -16,31 +35,24 @@
     <div class="stat-value"><?= (int) $stats['connected_apis'] ?></div>
   </div>
   <div class="glass-card">
-    <div class="stat-label">Total Global de Sub-Revendedores</div>
-    <div class="stat-value"><?= (int) $stats['total_resellers'] ?></div>
-  </div>
-  <div class="glass-card">
-    <div class="stat-label">Total Global de Keys Geradas</div>
-    <div class="stat-value"><?= (int) $stats['total_keys'] ?></div>
-  </div>
-  <div class="glass-card">
-    <div class="stat-label">Créditos Internos nas Lojas</div>
-    <div class="stat-value"><?= number_format((float) $stats['total_credits'], 2, ',', '.') ?></div>
-  </div>
-  <div class="glass-card">
-    <div class="stat-label">Cadastro Público de Lojas</div>
-    <div style="margin-top:10px; display:flex; gap:8px; flex-wrap:wrap;">
-      <?php if (($settings['allow_public_store_register'] ?? '1') === '1'): ?>
-        <span class="badge badge-success">Aberto</span>
-      <?php else: ?>
-        <span class="badge badge-danger">Fechado (Somente Master)</span>
-      <?php endif; ?>
-      <?php if (($settings['require_invite_code'] ?? '0') === '1'): ?>
-        <span class="badge badge-warning">Exige Convite</span>
-      <?php endif; ?>
-    </div>
+    <div class="stat-label">Sub-Revendedores / Créditos</div>
+    <div class="stat-value"><?= (int) $stats['total_resellers'] ?> <span style="font-size:14px; color:var(--text-muted);">(<?= number_format((float) $stats['total_credits'], 2, ',', '.') ?> cr)</span></div>
   </div>
 </div>
+
+<?php if (!empty($topProducts)): ?>
+<div class="glass-card" style="margin-bottom:22px;">
+  <h3 style="margin-top:0;">Volume de Vendas por Produto</h3>
+  <div style="display:flex; flex-wrap:wrap; gap:10px;">
+    <?php foreach ($topProducts as $tp): ?>
+      <div style="padding:10px 14px; border-radius:var(--radius-md); border:1px solid var(--border-subtle); background:rgba(255,255,255,0.03);">
+        <div style="font-size:12px; color:var(--text-muted);"><?= View::e(ProductCatalog::appName((int) $tp['app_id'])) ?></div>
+        <div style="font-size:20px; font-weight:800;"><?= (int) $tp['total'] ?> <span style="font-size:12px; font-weight:500;">keys</span></div>
+      </div>
+    <?php endforeach; ?>
+  </div>
+</div>
+<?php endif; ?>
 
 <div class="glass-card" style="margin-bottom:22px;">
   <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">

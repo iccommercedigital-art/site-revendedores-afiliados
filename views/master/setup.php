@@ -1,9 +1,9 @@
 <div style="max-width: 480px; margin: 28px auto;">
   <div class="glass-card">
-    <span class="badge badge-primary" style="margin-bottom:10px;">Configuração Única Inicial</span>
-    <h2 style="margin:0 0 6px;">Criar Conta Super Admin (Dono do SaaS)</h2>
+    <span class="badge badge-primary" style="margin-bottom:10px;">Área Privada do Proprietário</span>
+    <h2 style="margin:0 0 6px;">Ativar Seu Acesso de Admin</h2>
     <p style="color:var(--text-muted); font-size:13.5px; margin-top:0;">
-      Esta tela só aparece uma única vez enquanto nenhum Super Admin existe no banco. Com esta conta você controla todas as lojas, revendedores e configurações da plataforma.
+      Configuração única desta área oculta (<span class="mono">/master</span>). Aqui você acompanha o volume de vendas, todas as lojas criadas e os sub-revendedores.
     </p>
 
     <?php if (!empty($error)): ?>

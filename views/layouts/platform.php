@@ -32,12 +32,7 @@ $primaryRgb = View::hexToRgb($primary);
         <span><?= View::e($platformName) ?></span>
       </a>
       <nav style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-        <?php if (Session::masterAdmin() !== null): ?>
-          <a href="/master" class="badge badge-primary" style="padding:7px 12px;">👑 Painel Master</a>
-        <?php else: ?>
-          <a href="/master" class="btn-secondary btn-sm" title="Acesso Super Admin">Admin Global</a>
-        <?php endif; ?>
-        <a href="/owner-login" class="btn-secondary btn-sm">Entrar como Dono</a>
+        <a href="/owner-login" class="btn-secondary btn-sm">Entrar na Minha Loja</a>
         <a href="/register" class="btn-primary btn-sm">Criar Minha Loja</a>
       </nav>
     </div>
@@ -50,12 +45,9 @@ $primaryRgb = View::hexToRgb($primary);
   <footer style="border-top: 1px solid var(--border-subtle); padding: 22px 0; text-align:center; color:var(--text-muted); font-size:13px;">
     <div class="container" style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px;">
       <span>© <?= date('Y') ?> <?= View::e($platformName) ?> — Plataforma Multi-Tenant White-Label</span>
-      <div style="display:flex; gap:14px;">
-        <?php if (!empty($pSettings['support_url'])): ?>
-          <a href="<?= View::e($pSettings['support_url']) ?>" target="_blank" style="color:var(--primary); font-weight:600;">Suporte Oficial</a>
-        <?php endif; ?>
-        <a href="/master">Super Admin</a>
-      </div>
+      <?php if (!empty($pSettings['support_url'])): ?>
+        <a href="<?= View::e($pSettings['support_url']) ?>" target="_blank" style="color:var(--primary); font-weight:600;">Suporte Oficial</a>
+      <?php endif; ?>
     </div>
   </footer>
 

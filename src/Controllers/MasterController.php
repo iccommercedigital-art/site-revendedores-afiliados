@@ -121,8 +121,18 @@ final class MasterController
             'connected_apis'   => (int) $pdo->query("SELECT COUNT(*) FROM tenants WHERE api_status = 'connected'")->fetchColumn(),
             'total_resellers'  => (int) $pdo->query('SELECT COUNT(*) FROM sub_resellers')->fetchColumn(),
             'total_keys'       => (int) $pdo->query('SELECT COUNT(*) FROM keys')->fetchColumn(),
+            'keys_today'       => (int) $pdo->query("SELECT COUNT(*) FROM keys WHERE created_at >= CURRENT_DATE")->fetchColumn(),
+            'keys_7d'          => (int) $pdo->query("SELECT COUNT(*) FROM keys WHERE created_at >= NOW() - INTERVAL '7 days'")->fetchColumn(),
+            'keys_30d'         => (int) $pdo->query("SELECT COUNT(*) FROM keys WHERE created_at >= NOW() - INTERVAL '30 days'")->fetchColumn(),
             'total_credits'    => (float) $pdo->query('SELECT COALESCE(SUM(credits), 0) FROM sub_resellers')->fetchColumn(),
         ];
+
+        $topProducts = $pdo->query(
+            'SELECT app_id, COUNT(*) AS total
+             FROM keys
+             GROUP BY app_id
+             ORDER BY total DESC'
+        )->fetchAll();
 
         $topStores = $pdo->query(
             'SELECT t.id, t.store_name, t.slug, t.owner_name, t.owner_email, t.primary_color, t.api_status, t.is_active,
@@ -156,9 +166,10 @@ final class MasterController
             'master'     => $master,
             'settings'   => PlatformSettings::all($pdo),
             'activeNav'  => 'dashboard',
-            'stats'      => $stats,
-            'topStores'  => $topStores,
-            'globalKeys' => $globalKeys,
+            'stats'       => $stats,
+            'topStores'   => $topStores,
+            'topProducts' => $topProducts,
+            'globalKeys'  => $globalKeys,
             'globalLogs' => $globalLogs,
             'success'    => Session::flash('success'),
             'error'      => Session::flash('error'),

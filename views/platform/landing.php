@@ -15,7 +15,7 @@ $p = $settings ?? [];
     <?php if (($p['allow_public_store_register'] ?? '1') === '1'): ?>
       <a href="/register" class="btn-primary">Criar Minha Loja White-Label</a>
     <?php endif; ?>
-    <a href="/owner-login" class="btn-secondary">Entrar como Dono de Loja</a>
+    <a href="/owner-login" class="btn-secondary">Entrar na Minha Loja</a>
   </div>
 </section>
 
