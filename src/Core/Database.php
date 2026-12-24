@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * Conexão PDO PostgreSQL singleton com suporte a DATABASE_URL (Railway/Render) e variáveis DB_*.
+ * Conexão PDO PostgreSQL singleton com suporte a DATABASE_URL, PG* (Railway) e DB_*.
  */
 final class Database
 {
@@ -26,6 +26,20 @@ final class Database
             $db   = ltrim((string) ($parts['path'] ?? '/postgres'), '/');
             $user = urldecode((string) ($parts['user'] ?? 'postgres'));
             $pass = urldecode((string) ($parts['pass'] ?? ''));
+
+            $dsn = sprintf('pgsql:host=%s;port=%s;dbname=%s', $host, $port, $db);
+            if (!empty($parts['query'])) {
+                parse_str($parts['query'], $q);
+                if (!empty($q['sslmode'])) {
+                    $dsn .= ';sslmode=' . $q['sslmode'];
+                }
+            }
+        } elseif (Env::get('PGHOST', '') !== '') {
+            $host = Env::get('PGHOST');
+            $port = Env::get('PGPORT', '5432');
+            $db   = Env::get('PGDATABASE', 'railway');
+            $user = Env::get('PGUSER', 'postgres');
+            $pass = Env::get('PGPASSWORD', '');
 
             $dsn = sprintf('pgsql:host=%s;port=%s;dbname=%s', $host, $port, $db);
         } else {

@@ -31,9 +31,7 @@ try {
 } catch (Throwable $e) {
     http_response_code(500);
     echo 'Erro ao conectar no banco de dados PostgreSQL. Verifique DATABASE_URL ou seu arquivo .env.';
-    if (Env::bool('APP_DEBUG', false)) {
-        echo '<pre>' . View::e($e->getMessage()) . '</pre>';
-    }
+    echo '<br><small style="color:#666;">Detalhe: ' . View::e($e->getMessage()) . '</small>';
     exit;
 }
 
