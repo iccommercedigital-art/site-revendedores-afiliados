@@ -7,10 +7,14 @@ declare(strict_types=1);
  */
 final class Session
 {
-    public static function start(): void
+    public static function start(?PDO $pdo = null): void
     {
         if (session_status() === PHP_SESSION_ACTIVE) {
             return;
+        }
+
+        if ($pdo !== null) {
+            session_set_save_handler(new DbSessionHandler($pdo), true);
         }
 
         $secure = Env::bool('SESSION_SECURE', false);

@@ -77,10 +77,10 @@ final class PlatformController
         $bannerPath = null;
         try {
             if (!empty($_FILES['icon'])) {
-                $iconPath = Upload::image($_FILES['icon'], 'icons', 2 * 1024 * 1024);
+                $iconPath = Upload::image($_FILES['icon'], 'icons', 2 * 1024 * 1024, $pdo);
             }
             if (!empty($_FILES['banner'])) {
-                $bannerPath = Upload::image($_FILES['banner'], 'banners', 4 * 1024 * 1024);
+                $bannerPath = Upload::image($_FILES['banner'], 'banners', 4 * 1024 * 1024, $pdo);
             }
         } catch (Throwable $e) {
             $fail($e->getMessage());

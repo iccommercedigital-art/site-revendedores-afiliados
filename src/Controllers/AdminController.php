@@ -407,13 +407,13 @@ final class AdminController
         $bannerPath = $tenant['banner_path'];
         try {
             if (!empty($_FILES['icon'])) {
-                $uploadedIcon = Upload::image($_FILES['icon'], 'icons', 2 * 1024 * 1024);
+                $uploadedIcon = Upload::image($_FILES['icon'], 'icons', 2 * 1024 * 1024, $pdo);
                 if ($uploadedIcon !== null) {
                     $iconPath = $uploadedIcon;
                 }
             }
             if (!empty($_FILES['banner'])) {
-                $uploadedBanner = Upload::image($_FILES['banner'], 'banners', 4 * 1024 * 1024);
+                $uploadedBanner = Upload::image($_FILES['banner'], 'banners', 4 * 1024 * 1024, $pdo);
                 if ($uploadedBanner !== null) {
                     $bannerPath = $uploadedBanner;
                 }

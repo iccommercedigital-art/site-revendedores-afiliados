@@ -8,6 +8,7 @@ Env::load(__DIR__ . '/../.env');
 require_once __DIR__ . '/../src/Core/Database.php';
 require_once __DIR__ . '/../src/Core/Crypto.php';
 require_once __DIR__ . '/../src/Core/Csrf.php';
+require_once __DIR__ . '/../src/Core/DbSessionHandler.php';
 require_once __DIR__ . '/../src/Core/Session.php';
 require_once __DIR__ . '/../src/Core/View.php';
 require_once __DIR__ . '/../src/Core/Upload.php';
@@ -21,11 +22,9 @@ require_once __DIR__ . '/../src/Controllers/SubResellerAuthController.php';
 require_once __DIR__ . '/../src/Controllers/AdminController.php';
 require_once __DIR__ . '/../src/Controllers/ResellerController.php';
 
-Session::start();
-
 try {
     $pdo = Database::connection();
-    if ($pdo->query("SELECT to_regclass('public.tenants')")->fetchColumn() === null) {
+    if ($pdo->query("SELECT to_regclass('public.media_files')")->fetchColumn() === null) {
         Migrator::migrate($pdo, __DIR__ . '/../database/schema.sql');
     }
 } catch (Throwable $e) {
@@ -43,6 +42,28 @@ $uriPath = '/' . trim($uriPath, '/');
 if ($uriPath !== '/') {
     $uriPath = rtrim($uriPath, '/');
 }
+
+// Servir imagens armazenadas no PostgreSQL (BYTEA) antes da sessão
+if ($method === 'GET' && preg_match('#^/media/([a-f0-9]{32})$#', $uriPath, $m)) {
+    $stmt = $pdo->prepare('SELECT mime_type, data FROM media_files WHERE id = :id LIMIT 1');
+    $stmt->execute([':id' => $m[1]]);
+    $row = $stmt->fetch();
+    if (!$row) {
+        http_response_code(404);
+        exit;
+    }
+    header('Content-Type: ' . $row['mime_type']);
+    header('Cache-Control: public, max-age=86400');
+    $data = $row['data'];
+    if (is_resource($data)) {
+        fpassthru($data);
+    } else {
+        echo $data;
+    }
+    exit;
+}
+
+Session::start($pdo);
 
 $ctx = TenantResolver::resolve($pdo, $uriPath);
 

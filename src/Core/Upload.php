@@ -14,9 +14,9 @@ final class Upload
     ];
 
     /**
-     * @return string|null Caminho relativo público (ex: /uploads/icons/abc.png) ou null se nenhum arquivo enviado.
+     * @return string|null Caminho público (ex: /media/{id}) ou null se nenhum arquivo enviado.
      */
-    public static function image(array $file, string $subDir, int $maxBytes): ?string
+    public static function image(array $file, string $subDir, int $maxBytes, ?PDO $pdo = null): ?string
     {
         if (($file['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
             return null;
@@ -47,6 +47,20 @@ final class Upload
 
         if (!isset(self::ALLOWED_MIMES[$imgInfo['mime']]) || $detectedMime !== $imgInfo['mime']) {
             throw new RuntimeException('Formato não permitido. Use apenas PNG, JPG ou WEBP.');
+        }
+
+        if ($pdo !== null) {
+            $bytes = file_get_contents($tmp);
+            if ($bytes === false) {
+                throw new RuntimeException('Falha ao ler arquivo enviado.');
+            }
+            $id = bin2hex(random_bytes(16));
+            $stmt = $pdo->prepare('INSERT INTO media_files (id, mime_type, data) VALUES (:id, :mime, :data)');
+            $stmt->bindValue(':id', $id, PDO::PARAM_STR);
+            $stmt->bindValue(':mime', $detectedMime, PDO::PARAM_STR);
+            $stmt->bindValue(':data', $bytes, PDO::PARAM_LOB);
+            $stmt->execute();
+            return '/media/' . $id;
         }
 
         $ext = self::ALLOWED_MIMES[$detectedMime];
