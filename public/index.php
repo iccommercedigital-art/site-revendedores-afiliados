@@ -1,0 +1,148 @@
+<?php
+
+declare(strict_types=1);
+
+require_once __DIR__ . '/../src/Core/Env.php';
+Env::load(__DIR__ . '/../.env');
+
+require_once __DIR__ . '/../src/Core/Database.php';
+require_once __DIR__ . '/../src/Core/Crypto.php';
+require_once __DIR__ . '/../src/Core/Csrf.php';
+require_once __DIR__ . '/../src/Core/Session.php';
+require_once __DIR__ . '/../src/Core/View.php';
+require_once __DIR__ . '/../src/Core/Upload.php';
+require_once __DIR__ . '/../src/Database/Migrator.php';
+require_once __DIR__ . '/../src/Middleware/TenantResolver.php';
+require_once __DIR__ . '/../src/Services/ProductCatalog.php';
+require_once __DIR__ . '/../src/Services/GeneratorApiClient.php';
+require_once __DIR__ . '/../src/Services/Logger.php';
+require_once __DIR__ . '/../src/Controllers/PlatformController.php';
+require_once __DIR__ . '/../src/Controllers/SubResellerAuthController.php';
+require_once __DIR__ . '/../src/Controllers/AdminController.php';
+require_once __DIR__ . '/../src/Controllers/ResellerController.php';
+
+Session::start();
+
+try {
+    $pdo = Database::connection();
+} catch (Throwable $e) {
+    http_response_code(500);
+    echo 'Erro ao conectar no banco de dados PostgreSQL. Verifique seu arquivo .env.';
+    if (Env::bool('APP_DEBUG', false)) {
+        echo '<pre>' . View::e($e->getMessage()) . '</pre>';
+    }
+    exit;
+}
+
+$method = strtoupper($_SERVER['REQUEST_METHOD'] ?? 'GET');
+$uriPath = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
+$uriPath = '/' . trim($uriPath, '/');
+if ($uriPath !== '/') {
+    $uriPath = rtrim($uriPath, '/');
+}
+
+$ctx = TenantResolver::resolve($pdo, $uriPath);
+
+if ($ctx['mode'] === 'not_found') {
+    http_response_code(404);
+    View::render('errors/404', ['title' => 'Loja não encontrada'], 'platform');
+    exit;
+}
+
+if ($ctx['mode'] === 'platform') {
+    $platform = new PlatformController();
+    $sub = $ctx['subPath'];
+
+    if ($method === 'GET' && $sub === '/') {
+        $platform->landing();
+    } elseif ($method === 'GET' && $sub === '/register') {
+        $platform->showRegister();
+    } elseif ($method === 'POST' && $sub === '/register') {
+        $platform->register($pdo);
+    } elseif ($method === 'GET' && $sub === '/owner-login') {
+        $platform->showOwnerLogin();
+    } elseif ($method === 'POST' && $sub === '/owner-login') {
+        $platform->ownerLogin($pdo);
+    } elseif ($method === 'GET' && $sub === '/api/check-slug') {
+        $platform->checkSlug($pdo);
+    } elseif ($method === 'POST' && $sub === '/api/test-token') {
+        $platform->testToken();
+    } else {
+        http_response_code(404);
+        View::render('errors/404', ['title' => 'Página não encontrada'], 'platform');
+    }
+    exit;
+}
+
+// Modo Tenant (/p/{slug}/... ou custom_domain)
+$sub = $ctx['subPath'];
+$base = $ctx['basePath'];
+$authCtrl = new SubResellerAuthController();
+$adminCtrl = new AdminController();
+$resellerCtrl = new ResellerController();
+
+if ($sub === '/') {
+    View::redirect($base . '/login');
+}
+
+// Rotas de autenticação do sub-revendedor
+if ($method === 'GET' && $sub === '/login') {
+    $authCtrl->showLogin($ctx);
+} elseif ($method === 'POST' && $sub === '/login') {
+    $authCtrl->login($pdo, $ctx);
+} elseif ($method === 'GET' && $sub === '/register') {
+    $authCtrl->showRegister($ctx);
+} elseif ($method === 'POST' && $sub === '/register') {
+    $authCtrl->register($pdo, $ctx);
+} elseif ($method === 'GET' && $sub === '/logout') {
+    $authCtrl->logout($ctx);
+
+// Rotas do Sub-Revendedor
+} elseif ($method === 'GET' && $sub === '/panel') {
+    $resellerCtrl->panel($pdo, $ctx);
+} elseif ($method === 'POST' && $sub === '/generate') {
+    $resellerCtrl->generateKey($pdo, $ctx);
+} elseif ($method === 'GET' && $sub === '/keys') {
+    $resellerCtrl->myKeys($pdo, $ctx);
+} elseif ($method === 'GET' && $sub === '/keys/info') {
+    $resellerCtrl->keyInfo($pdo, $ctx);
+} elseif ($method === 'POST' && $sub === '/keys/reset') {
+    $resellerCtrl->resetKey($pdo, $ctx);
+} elseif ($method === 'GET' && $sub === '/credits') {
+    $resellerCtrl->credits($pdo, $ctx);
+
+// Rotas do Dono da Loja (tenant_admin)
+} elseif ($method === 'GET' && $sub === '/admin') {
+    $adminCtrl->dashboard($pdo, $ctx);
+} elseif ($method === 'GET' && $sub === '/admin/resellers') {
+    $adminCtrl->resellers($pdo, $ctx);
+} elseif ($method === 'POST' && $sub === '/admin/resellers/create') {
+    $adminCtrl->createReseller($pdo, $ctx);
+} elseif ($method === 'POST' && $sub === '/admin/resellers/credits') {
+    $adminCtrl->adjustCredits($pdo, $ctx);
+} elseif ($method === 'POST' && $sub === '/admin/resellers/toggle-ban') {
+    $adminCtrl->toggleResellerBan($pdo, $ctx);
+} elseif ($method === 'GET' && $sub === '/admin/products') {
+    $adminCtrl->products($pdo, $ctx);
+} elseif ($method === 'POST' && $sub === '/admin/products') {
+    $adminCtrl->saveProducts($pdo, $ctx);
+} elseif ($method === 'GET' && $sub === '/admin/keys') {
+    $adminCtrl->keys($pdo, $ctx);
+} elseif ($method === 'GET' && $sub === '/admin/logs') {
+    $adminCtrl->logs($pdo, $ctx);
+} elseif ($method === 'GET' && $sub === '/admin/settings') {
+    $adminCtrl->settings($ctx);
+} elseif ($method === 'POST' && $sub === '/admin/settings') {
+    $adminCtrl->saveSettings($pdo, $ctx);
+} elseif ($method === 'GET' && $sub === '/admin/api-settings') {
+    $adminCtrl->apiSettings($ctx);
+} elseif ($method === 'POST' && $sub === '/admin/api-settings') {
+    $adminCtrl->saveApiSettings($pdo, $ctx);
+} elseif ($method === 'POST' && $sub === '/admin/api-settings/test') {
+    $adminCtrl->testSavedApiConnection($pdo, $ctx);
+} elseif ($method === 'GET' && $sub === '/admin/logout') {
+    $adminCtrl->logout($ctx);
+} else {
+    http_response_code(404);
+    View::render('errors/404', ['title' => 'Página não encontrada'], 'platform');
+}

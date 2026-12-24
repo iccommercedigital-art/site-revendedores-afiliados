@@ -1,0 +1,6 @@
+# Bloqueia execução de PHP e scripts na pasta de uploads
+<FilesMatch "\.(php|phtml|php3|php4|php5|php7|php8|phar|pl|py|jsp|asp|sh|cgi)$">
+    Require all denied
+</FilesMatch>
+php_flag engine off
+Options -ExecCGI -Indexes
