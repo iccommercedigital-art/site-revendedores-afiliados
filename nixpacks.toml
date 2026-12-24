@@ -1,0 +1,5 @@
+[phases.setup]
+nixPkgs = ["php83", "php83Extensions.pdo_pgsql", "php83Extensions.curl", "php83Extensions.openssl", "php83Extensions.mbstring", "php83Extensions.fileinfo"]
+
+[start]
+cmd = "PHP_CLI_SERVER_WORKERS=4 php -S 0.0.0.0:${PORT:-8080} -t public server.php"

@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * Conexão PDO PostgreSQL singleton com prepared statements nativos.
+ * Conexão PDO PostgreSQL singleton com suporte a DATABASE_URL (Railway/Render) e variáveis DB_*.
  */
 final class Database
 {
@@ -15,13 +15,28 @@ final class Database
             return self::$pdo;
         }
 
-        $host = Env::get('DB_HOST', '127.0.0.1');
-        $port = Env::get('DB_PORT', '5432');
-        $db   = Env::get('DB_NAME', 'keypanel_saas');
-        $user = Env::get('DB_USER', 'postgres');
-        $pass = Env::get('DB_PASS', '');
+        $databaseUrl = Env::get('DATABASE_URL', '');
+        if ($databaseUrl !== '') {
+            $parts = parse_url($databaseUrl);
+            if ($parts === false || empty($parts['host'])) {
+                throw new RuntimeException('DATABASE_URL inválida.');
+            }
+            $host = $parts['host'];
+            $port = (string) ($parts['port'] ?? '5432');
+            $db   = ltrim((string) ($parts['path'] ?? '/postgres'), '/');
+            $user = urldecode((string) ($parts['user'] ?? 'postgres'));
+            $pass = urldecode((string) ($parts['pass'] ?? ''));
 
-        $dsn = sprintf('pgsql:host=%s;port=%s;dbname=%s', $host, $port, $db);
+            $dsn = sprintf('pgsql:host=%s;port=%s;dbname=%s', $host, $port, $db);
+        } else {
+            $host = Env::get('DB_HOST', '127.0.0.1');
+            $port = Env::get('DB_PORT', '5432');
+            $db   = Env::get('DB_NAME', 'keypanel_saas');
+            $user = Env::get('DB_USER', 'postgres');
+            $pass = Env::get('DB_PASS', '');
+
+            $dsn = sprintf('pgsql:host=%s;port=%s;dbname=%s', $host, $port, $db);
+        }
 
         self::$pdo = new PDO($dsn, $user, $pass, [
             PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,

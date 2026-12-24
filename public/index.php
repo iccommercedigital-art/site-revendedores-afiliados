@@ -25,6 +25,9 @@ Session::start();
 
 try {
     $pdo = Database::connection();
+    if ($pdo->query("SELECT to_regclass('public.tenants')")->fetchColumn() === null) {
+        Migrator::migrate($pdo, __DIR__ . '/../database/schema.sql');
+    }
 } catch (Throwable $e) {
     http_response_code(500);
     echo 'Erro ao conectar no banco de dados PostgreSQL. Verifique seu arquivo .env.';
